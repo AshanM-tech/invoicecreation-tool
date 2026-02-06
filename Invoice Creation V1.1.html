@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Invoice Generator</title>
+
+<style>
+:root{
+    --bg:#f1f5f9;
+    --card:#ffffff;
+    --border:#e2e8f0;
+    --primary:#2563eb;
+    --text:#0f172a;
+    --muted:#64748b;
+}
+*{box-sizing:border-box;font-family:"Segoe UI",Arial,sans-serif;}
+body{background:var(--bg);padding:10px;color:var(--text);}
+h2{margin-bottom:10px;font-size:18px;}
+
+.top-grid{display:grid;grid-template-columns:1.2fr 1fr;gap:10px;}
+.card{
+    background:var(--card);
+    border-radius:10px;
+    padding:10px;
+    margin-bottom:10px;
+    box-shadow:0 2px 6px rgba(0,0,0,0.05);
+}
+.card h3{margin-bottom:6px;font-size:13px;color:var(--primary);}
+
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:6px;}
+input{
+    padding:5px 8px;
+    border-radius:5px;
+    border:1px solid var(--border);
+    font-size:12px;
+}
+input:focus{outline:none;border-color:var(--primary);}
+
+button{
+    padding:6px 10px;
+    border-radius:5px;
+    border:none;
+    cursor:pointer;
+    font-size:12px;
+}
+.primary{background:var(--primary);color:#fff;}
+.secondary{background:#e5e7eb;}
+
+table{
+    width:100%;
+    border-collapse:collapse;
+    background:#fff;
+    border-radius:8px;
+    overflow:hidden;
+    font-size:12px;
+}
+th{background:#f8fafc;color:var(--muted);font-size:11px;}
+th,td{padding:6px;border-bottom:1px solid var(--border);text-align:center;}
+
+.actions{margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;}
+.totalBox{font-weight:bold;margin-top:6px;}
+
+@media(max-width:900px){
+    .top-grid{grid-template-columns:1fr;}
+    body{padding:6px;}
+    input{font-size:11px;padding:4px;}
+    button{font-size:11px;padding:5px;}
+    table{font-size:11px;}
+}
+</style>
+</head>
+
+<body>
+
+<h2>Invoice Generator</h2>
+
+<div class="top-grid">
+
+<div class="card">
+<h3>Supplier Information</h3>
+<div class="grid">
+<input id="supplierName" placeholder="Supplier Name *">
+<input id="supplierAddress" placeholder="Address">
+<input id="supplierVat" placeholder="VAT / Tax ID">
+<input id="supplierContact" placeholder="Contact">
+</div>
+</div>
+
+<div class="card">
+<h3>Invoice Details</h3>
+<div class="grid">
+<input id="invoiceNo" placeholder="Invoice Number">
+<input type="date" id="invoiceDate">
+<input id="period" placeholder="Invoice Period">
+</div>
+</div>
+
+</div>
+
+<div class="card">
+<h3>Vehicle Information</h3>
+<div class="grid">
+<input id="vehicleNo" placeholder="Vehicle Number *">
+</div>
+</div>
+
+<div class="card">
+<h3>Description of Services</h3>
+<div class="grid">
+<input id="bookingNo" placeholder="Job / Booking No">
+<input type="number" id="km" placeholder="KM">
+<input type="number" id="transport" placeholder="Transport">
+<input type="number" id="demmurage" placeholder="Demmurage">
+<input type="number" id="boi" placeholder="Highway / BOI">
+<input type="number" id="nightpark" placeholder="Night Park">
+<input type="number" id="labor" placeholder="Labor">
+<input type="number" id="other" placeholder="Other">
+</div>
+<br>
+<button class="primary" onclick="addRow()">Add / Update Row</button>
+</div>
+
+<div class="card">
+<table id="invoiceTable">
+<thead>
+<tr>
+<th>Job</th>
+<th>KM</th>
+<th>Transport</th>
+<th>Demmurage</th>
+<th>Highway</th>
+<th>Night Park</th>
+<th>Labor</th>
+<th>Other</th>
+<th>Total</th>
+<th>Edit</th>
+</tr>
+</thead>
+<tbody></tbody>
+</table>
+
+<div class="totalBox">Grand Total (LKR): <span id="grandTotal">0.00</span></div>
+
+<div class="actions">
+<button class="primary" onclick="generatePDF()">Generate PDF</button>
+<button class="primary" onclick="generateExcel()">Generate Excel</button>
+<button class="secondary" onclick="resetAll()">Reset</button>
+</div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
+<script>
+let editRow=null;
+
+function updateGrandTotal(){
+let total=0;
+document.querySelectorAll("#invoiceTable tbody tr").forEach(r=>{
+total+=Number(r.cells[8].innerText);
+});
+document.getElementById("grandTotal").innerText=total.toFixed(2);
+}
+
+function addRow(){
+
+if(!supplierName.value.trim()){
+alert("Supplier Name mandatory");
+return;
+}
+
+const bookingNoInput=document.getElementById("bookingNo").value.trim();
+const kmVal=Number(document.getElementById("km").value||0);
+const transportVal=Number(document.getElementById("transport").value||0);
+const demmurageVal=Number(document.getElementById("demmurage").value||0);
+const boiVal=Number(document.getElementById("boi").value||0);
+const nightVal=Number(document.getElementById("nightpark").value||0);
+const laborVal=Number(document.getElementById("labor").value||0);
+const otherVal=Number(document.getElementById("other").value||0);
+
+if(!bookingNoInput){
+alert("Booking No required");
+return;
+}
+
+const total=transportVal+demmurageVal+boiVal+otherVal+laborVal+nightVal;
+
+let row=editRow||document.querySelector("#invoiceTable tbody").insertRow();
+
+row.innerHTML=`
+<td>${bookingNoInput}</td>
+<td>${kmVal}</td>
+<td>${transportVal.toFixed(2)}</td>
+<td>${demmurageVal.toFixed(2)}</td>
+<td>${boiVal.toFixed(2)}</td>
+<td>${nightVal.toFixed(2)}</td>
+<td>${laborVal.toFixed(2)}</td>
+<td>${otherVal.toFixed(2)}</td>
+<td>${total.toFixed(2)}</td>
+<td><button onclick="editThis(this)">Edit</button></td>
+`;
+
+editRow=null;
+
+document.querySelectorAll("#bookingNo,#km,#transport,#demmurage,#boi,#nightpark,#labor,#other").forEach(i=>i.value="");
+
+updateGrandTotal();
+}
+
+function editThis(btn){
+const r=btn.closest("tr");
+editRow=r;
+bookingNo.value=r.cells[0].innerText;
+km.value=r.cells[1].innerText;
+transport.value=r.cells[2].innerText;
+demmurage.value=r.cells[3].innerText;
+boi.value=r.cells[4].innerText;
+nightpark.value=r.cells[7].innerText;
+labor.value=r.cells[6].innerText;
+other.value=r.cells[5].innerText;
+}
+
+function generatePDF(){
+
+if (!supplierName.value.trim()) { alert("Supplier Name is mandatory"); return; }
+if (!vehicleNo.value.trim()) { alert("Vehicle Number is mandatory"); return; }
+
+const {jsPDF}=window.jspdf;
+const doc=new jsPDF();
+
+doc.setFontSize(14);
+doc.text("INVOICE",14,15);
+
+doc.setFontSize(10);
+doc.text(`Supplier: ${supplierName.value}`,14,25);
+doc.text(`Address: ${supplierAddress.value}`,14,31);
+doc.text(`VAT/Tax ID: ${supplierVat.value}`,14,37);
+doc.text(`Contact: ${supplierContact.value}`,14,43);
+doc.text(`Vehicle No: ${vehicleNo.value}`,14,49);
+
+doc.text(`Invoice No: ${invoiceNo.value}`,120,25);
+doc.text(`Invoice Date: ${invoiceDate.value}`,120,31);
+doc.text(`Invoice Period: ${period.value}`,120,37);
+
+doc.text("Bill To",14,61);
+doc.text("OKI DOKI (PVT) LTD",14,67);
+doc.text("No 390, Avissawella Road, Wellampitiya",14,73);
+doc.text("VAT: 114832677 - 7000",14,79);
+
+let data=[],grandTotal=0;
+
+document.querySelectorAll("#invoiceTable tbody tr").forEach(r=>{
+const c=r.querySelectorAll("td");
+grandTotal+=Number(c[8].innerText);
+data.push([c[0].innerText,c[1].innerText,c[2].innerText,c[3].innerText,c[4].innerText,c[5].innerText,c[6].innerText,c[7].innerText,c[8].innerText]);
+});
+
+doc.autoTable({
+startY:90,
+head:[["Job","KM","Transport","Demmurage","Highway","Night Park","Labor","Other","Total"]],
+body:data,
+foot:[["","","","","","","","Grand Total",grandTotal.toFixed(2)]],
+styles:{fontSize:9,halign:"center"}
+});
+
+doc.save("Invoice.pdf");
+}
+
+function generateExcel(){
+
+let rows=[
+["INVOICE"],
+[],
+["Supplier Name",supplierName.value],
+["Address",supplierAddress.value],
+["VAT / Tax ID",supplierVat.value],
+["Contact",supplierContact.value],
+["Vehicle No",vehicleNo.value],
+[],
+["Invoice No",invoiceNo.value],
+["Invoice Date",invoiceDate.value],
+["Invoice Period",period.value],
+[],
+["Bill To","OKI DOKI (PVT) LTD"],
+["Address","No 390, Avissawella Road, Wellampitiya"],
+["VAT","114832677 - 7000"],
+[],
+["Job","KM","Transport","Demmurage","Highway","Night Park","Labor","Other","Total"]
+];
+
+let grandTotal=0;
+
+document.querySelectorAll("#invoiceTable tbody tr").forEach(r=>{
+const c=r.querySelectorAll("td");
+grandTotal+=Number(c[8].innerText);
+rows.push([c[0].innerText,c[1].innerText,c[2].innerText,c[3].innerText,c[4].innerText,c[5].innerText,c[6].innerText,c[7].innerText,c[8].innerText]);
+});
+
+rows.push(["","","","","","","","Grand Total",grandTotal.toFixed(2)]);
+
+const ws=XLSX.utils.aoa_to_sheet(rows);
+const wb=XLSX.utils.book_new();
+XLSX.utils.book_append_sheet(wb,ws,"Invoice");
+XLSX.writeFile(wb,"Invoice.xlsx");
+}
+
+function resetAll(){
+document.querySelector("#invoiceTable tbody").innerHTML="";
+document.querySelectorAll("input").forEach(i=>i.value="");
+updateGrandTotal();
+}
+</script>
+
+</body>
+</html>
